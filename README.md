@@ -26,6 +26,7 @@ Nếu phím tắt F6/F7 không hoạt động, bật thêm ở **Input Monitorin
 |------|-----------|
 | **F6** | Bật/Tắt Auto Click |
 | **F7** | Bật/Tắt Auto Key |
+| **F8** | Bật/Tắt Multi (nhiều phím song song) |
 | **Esc** | Dừng tất cả |
 
 Phím tắt dùng được cả khi cửa sổ tool không được focus — tiện khi bạn đang ở app/game khác.
@@ -48,6 +49,14 @@ Phím tắt dùng được cả khi cửa sổ tool không được focus — ti
   - **Đồng thời**: nhấn tất cả phím mỗi nhịp
 - Khoảng thời gian: giây / mili-giây
 - Số lần: vô hạn hoặc số lần cụ thể
+
+### 🎯 Multi
+Nhiều phím chạy **song song**, mỗi phím có **chu kỳ riêng độc lập**.
+- Mỗi phím = 1 dòng, chạy trên luồng riêng.
+- VD: A mỗi `5s`, B mỗi `10s` → trong 10 giây: **A nhấn 2 lần, B nhấn 1 lần**.
+- Nhập `a,b,c` cùng lúc → tạo 3 dòng riêng cùng chu kỳ.
+- Nhấp đúp 1 dòng để **Bật ✅ / Tắt ⬜** tạm thời.
+- Bấm **▶ Chạy tất cả (F8)** để chạy đồng thời.
 
 ## Lưu ý
 - Đặt khoảng thời gian quá nhỏ (vài mili-giây) có thể khiến máy phản hồi chậm. Luôn nhớ **Esc** để dừng.

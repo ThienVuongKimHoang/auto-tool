@@ -75,6 +75,34 @@ def parse_keys(raw: str):
     return keys
 
 
+def parse_key_tokens(raw: str):
+    """Như parse_keys nhưng giữ lại tên hiển thị của từng phím.
+
+    Trả về danh sách (tên_hiển_thị, phím_pynput) — mỗi phần tử là MỘT phím.
+        "a,b,c"       -> [("a", 'a'), ("b", 'b'), ("c", 'c')]
+        "space,enter" -> [("space", Key.space), ("enter", Key.enter)]
+    """
+    raw = raw.strip()
+    if not raw:
+        return []
+
+    if "," in raw or " " in raw:
+        tokens = [t.strip() for t in raw.replace(",", " ").split() if t.strip()]
+    else:
+        tokens = list(raw)
+
+    result = []
+    for tok in tokens:
+        low = tok.lower()
+        if low in SPECIAL_KEYS:
+            result.append((tok, SPECIAL_KEYS[low]))
+        elif len(tok) == 1:
+            result.append((tok, tok))
+        else:
+            result.append((tok, tok[0]))
+    return result
+
+
 def press_key(k):
     """Nhấn (press + release) một phím."""
     try:
@@ -279,19 +307,18 @@ class AutoToolApp:
         f = self.tab_multi
         pad = {"padx": 10, "pady": 4}
 
-        tk.Label(f, text="Chạy nhiều nhiệm vụ SONG SONG, mỗi nhiệm vụ có chu kỳ riêng.",
-                 fg="#666", font=("Helvetica", 10)).pack(pady=(6, 0))
-        tk.Label(f, text="VD: điểm A click mỗi 0.1s  •  điểm B click mỗi 30s  •  phím R mỗi 5s",
+        tk.Label(f, text="Nhiều PHÍM chạy song song, mỗi phím có chu kỳ RIÊNG.",
+                 fg="#666", font=("Helvetica", 11, "bold")).pack(pady=(8, 0))
+        tk.Label(f, text="VD: A mỗi 5s  •  B mỗi 10s  →  trong 10s: A nhấn 2 lần, B nhấn 1 lần",
                  fg="#888", font=("Helvetica", 9)).pack(pady=(0, 4))
 
-        # --- Danh sách nhiệm vụ ---
-        listbox = ttk.LabelFrame(f, text="Danh sách nhiệm vụ (nhấp đúp để Bật/Tắt)")
+        # --- Danh sách phím ---
+        listbox = ttk.LabelFrame(f, text="Danh sách phím (nhấp đúp để Bật/Tắt)")
         listbox.pack(fill="both", expand=True, **pad)
-        cols = ("on", "type", "target", "act", "interval")
-        self.tree = ttk.Treeview(listbox, columns=cols, show="headings", height=6)
-        for c, txt, w in [("on", "Bật", 40), ("type", "Loại", 55),
-                          ("target", "Mục tiêu", 130), ("act", "Chi tiết", 110),
-                          ("interval", "Chu kỳ", 70)]:
+        cols = ("on", "key", "interval")
+        self.tree = ttk.Treeview(listbox, columns=cols, show="headings", height=8)
+        for c, txt, w in [("on", "Bật", 60), ("key", "Phím", 190),
+                          ("interval", "Chu kỳ", 100)]:
             self.tree.heading(c, text=txt)
             self.tree.column(c, width=w, anchor="center")
         self.tree.pack(fill="both", expand=True, padx=6, pady=6, side="left")
@@ -301,46 +328,25 @@ class AutoToolApp:
         self.tree.bind("<Double-1>", self._toggle_job)
 
         rm = ttk.Frame(f); rm.pack(fill="x", padx=10)
-        ttk.Button(rm, text="🗑 Xóa nhiệm vụ đang chọn",
+        ttk.Button(rm, text="🗑 Xóa phím đang chọn",
                    command=self._remove_job).pack(side="left")
         ttk.Button(rm, text="Xóa tất cả",
                    command=self._clear_jobs).pack(side="left", padx=6)
 
-        # --- Form thêm điểm click ---
-        addc = ttk.LabelFrame(f, text="➕ Thêm điểm CLICK")
-        addc.pack(fill="x", **pad)
-        r = ttk.Frame(addc); r.pack(fill="x", padx=6, pady=5)
-        self.m_x = tk.StringVar(value="0")
-        self.m_y = tk.StringVar(value="0")
-        ttk.Label(r, text="X").pack(side="left")
-        ttk.Entry(r, textvariable=self.m_x, width=6).pack(side="left", padx=2)
-        ttk.Label(r, text="Y").pack(side="left")
-        ttk.Entry(r, textvariable=self.m_y, width=6).pack(side="left", padx=2)
-        ttk.Button(r, text="📍 Bắt (3s)",
-                   command=lambda: self.grab_position(self.m_x, self.m_y)).pack(side="left", padx=4)
-        self.m_button = tk.StringVar(value="Trái")
-        ttk.Combobox(r, textvariable=self.m_button, width=6, state="readonly",
-                     values=["Trái", "Phải", "Giữa"]).pack(side="left", padx=2)
-        self.m_double = tk.BooleanVar(value=False)
-        ttk.Checkbutton(r, text="Đúp", variable=self.m_double).pack(side="left")
-        r2 = ttk.Frame(addc); r2.pack(fill="x", padx=6, pady=(0, 6))
-        ttk.Label(r2, text="Chu kỳ (giây):").pack(side="left")
-        self.m_click_interval = tk.StringVar(value="1.0")
-        ttk.Entry(r2, textvariable=self.m_click_interval, width=8).pack(side="left", padx=4)
-        ttk.Button(r2, text="Thêm điểm click ➕",
-                   command=self._add_click_job).pack(side="right")
-
         # --- Form thêm phím ---
-        addk = ttk.LabelFrame(f, text="➕ Thêm PHÍM")
+        addk = ttk.LabelFrame(f, text="➕ Thêm phím")
         addk.pack(fill="x", **pad)
-        r3 = ttk.Frame(addk); r3.pack(fill="x", padx=6, pady=5)
+        ttk.Label(addk,
+                  text='Mỗi phím = 1 dòng độc lập. Nhập "a,b,c" sẽ tạo 3 dòng cùng chu kỳ.',
+                  foreground="#888").pack(anchor="w", padx=8, pady=(4, 0))
+        r3 = ttk.Frame(addk); r3.pack(fill="x", padx=6, pady=6)
         ttk.Label(r3, text="Phím:").pack(side="left")
-        self.m_keys = tk.StringVar(value="r")
+        self.m_keys = tk.StringVar(value="a")
         ttk.Entry(r3, textvariable=self.m_keys, width=14).pack(side="left", padx=4)
         ttk.Label(r3, text="Chu kỳ (giây):").pack(side="left")
         self.m_key_interval = tk.StringVar(value="5.0")
         ttk.Entry(r3, textvariable=self.m_key_interval, width=8).pack(side="left", padx=4)
-        ttk.Button(r3, text="Thêm phím ➕",
+        ttk.Button(r3, text="Thêm ➕",
                    command=self._add_key_job).pack(side="right")
 
         # --- Nút chạy ---
@@ -488,47 +494,23 @@ class AutoToolApp:
     def _refresh_row(self, iid):
         job = self.jobs[iid]
         on = "✅" if job["enabled"] else "⬜"
-        if job["type"] == "click":
-            target = f"({job['pos'][0]}, {job['pos'][1]})"
-            act = f"{job['button_name']}/{'Đúp' if job['double'] else 'Đơn'}"
-        else:
-            target = job["keys_raw"]
-            act = "phím"
-        self.tree.item(iid, values=(on, "Click" if job["type"] == "click" else "Phím",
-                                    target, act, f"{job['interval']:g}s"))
-
-    def _add_click_job(self):
-        interval = self._num(self.m_click_interval, 1.0)
-        if interval <= 0:
-            interval = 0.001
-        job = {
-            "type": "click", "enabled": True, "interval": interval,
-            "pos": (self._int(self.m_x), self._int(self.m_y)),
-            "button": BUTTON_MAP[self.m_button.get()],
-            "button_name": self.m_button.get(),
-            "double": self.m_double.get(),
-        }
-        iid = self.tree.insert("", "end")
-        self.jobs[iid] = job
-        self._refresh_row(iid)
-        self.set_status(f"➕ Đã thêm điểm click {job['pos']} mỗi {interval:g}s", "#2c7be5")
+        self.tree.item(iid, values=(on, job["key_raw"], f"{job['interval']:g}s"))
 
     def _add_key_job(self):
-        keys = parse_keys(self.m_keys.get())
-        if not keys:
-            messagebox.showwarning("Thiếu phím", "Vui lòng nhập phím cho nhiệm vụ.")
+        tokens = parse_key_tokens(self.m_keys.get())
+        if not tokens:
+            messagebox.showwarning("Thiếu phím", "Vui lòng nhập phím.")
             return
         interval = self._num(self.m_key_interval, 5.0)
         if interval <= 0:
             interval = 0.001
-        job = {
-            "type": "key", "enabled": True, "interval": interval,
-            "keys": keys, "keys_raw": self.m_keys.get().strip(),
-        }
-        iid = self.tree.insert("", "end")
-        self.jobs[iid] = job
-        self._refresh_row(iid)
-        self.set_status(f"➕ Đã thêm phím '{job['keys_raw']}' mỗi {interval:g}s", "#2c7be5")
+        for raw, key in tokens:
+            job = {"enabled": True, "interval": interval, "key": key, "key_raw": raw}
+            iid = self.tree.insert("", "end")
+            self.jobs[iid] = job
+            self._refresh_row(iid)
+        names = ", ".join(t[0] for t in tokens)
+        self.set_status(f"➕ Đã thêm phím [{names}] mỗi {interval:g}s", "#2c7be5")
 
     def _toggle_job(self, event):
         iid = self.tree.identify_row(event.y)
@@ -556,14 +538,14 @@ class AutoToolApp:
             return
         active = [j for j in self.jobs.values() if j["enabled"]]
         if not active:
-            messagebox.showwarning("Chưa có nhiệm vụ",
-                                   "Hãy thêm ít nhất 1 nhiệm vụ (và bật ✅) trước khi chạy.")
+            messagebox.showwarning("Chưa có phím",
+                                   "Hãy thêm ít nhất 1 phím (và bật ✅) trước khi chạy.")
             return
 
         self.multi_running.set()
         self.multi_threads = []
         self.m_start_btn.config(text="■ Dừng tất cả (F8)", bg="#e74c3c", activebackground="#c0392b")
-        self.set_status(f"🎯 Multi đang chạy {len(active)} nhiệm vụ song song...", "#e74c3c")
+        self.set_status(f"🎯 Multi đang chạy {len(active)} phím song song...", "#e74c3c")
 
         for job in active:
             t = threading.Thread(target=self._multi_worker, args=(job,), daemon=True)
@@ -571,14 +553,9 @@ class AutoToolApp:
             self.multi_threads.append(t)
 
     def _multi_worker(self, job):
-        idx = 0
+        # Mỗi phím chạy trên luồng riêng -> hoàn toàn độc lập về chu kỳ.
         while self.multi_running.is_set():
-            if job["type"] == "click":
-                mouse.position = job["pos"]
-                mouse.click(job["button"], 2 if job["double"] else 1)
-            else:
-                keys = job["keys"]
-                press_key(keys[idx % len(keys)]); idx += 1
+            press_key(job["key"])
             interruptible_sleep(job["interval"], self.multi_running)
 
     def stop_multi(self):
